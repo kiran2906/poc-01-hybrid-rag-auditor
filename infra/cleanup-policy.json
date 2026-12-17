@@ -1,0 +1,12 @@
+[
+  {
+    "name": "keep-latest-1",
+    "action": { "type": "Keep" },
+    "mostRecentVersions": { "keepCount": 1 }
+  },
+  {
+    "name": "delete-older-images",
+    "action": { "type": "Delete" },
+    "condition": { "olderThan": "3600s" }
+  }
+]

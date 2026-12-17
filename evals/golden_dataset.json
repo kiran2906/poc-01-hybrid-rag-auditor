@@ -1,0 +1,14 @@
+[
+  {
+    "id": "case_01",
+    "query": "What is the escalation cap in Clause 4.2?",
+    "expected_clause_ref": "Clause 4.2",
+    "expected_fact": "3%"
+  },
+  {
+    "id": "case_02",
+    "query": "Notice period for early termination",
+    "expected_clause_ref": "Section 11.1",
+    "expected_fact": "90 days"
+  }
+]

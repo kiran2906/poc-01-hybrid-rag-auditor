@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["evals"]
+markers = [
+    "integration: marks tests that call external LLM APIs",
+]
