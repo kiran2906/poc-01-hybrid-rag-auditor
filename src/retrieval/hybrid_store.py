@@ -1,17 +1,38 @@
 import psycopg
 from pgvector.psycopg import register_vector
 
+import os
+import litellm
+
+litellm.drop_params = True
+
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini/text-embedding-004")
+
+
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Generate text embeddings via LiteLLM (defaults to 768 - dim gemini)"""
+    if not texts:
+        return []
+    response = litellm.embedding(
+        model=EMBEDDING_MODEL,
+        input=texts,
+        api_key=os.getenv("GEMINI_API_KEY")
+    )
+    
+    return [item["embedding"] for item in response.data]
+
 
 INIT_SQL = """
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS document_chunks (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     doc_id TEXT NOT NULL,
-    clause_ref TEXT,
+    clause_ref TEXT NOT NULL,
+    chunk_index INT NOT NULL,
     content TEXT NOT NULL,
     embedding vector(768),
-    fts tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(clause_ref, '') || ' ' || content)) STORED
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', clause_ref || ' ' || content)) STORED  
 );
 
 CREATE INDEX IF NOT EXISTS idx_chunks_fts ON document_chunks USING GIN (fts);
@@ -26,7 +47,9 @@ class HybridStore:
         with psycopg.connect(self.dsn, autocommit=True) as conn:
             conn.execute(INIT_SQL)
 
-    def upsert_chunk(self, doc_id: str, clause_ref: str, content: str, embedding: list[float]) -> None:
+    def upsert_chunk(
+        self, doc_id: str, clause_ref: str, content: str, embedding: list[float]
+    ) -> None:
         with psycopg.connect(self.dsn, autocommit=True) as conn:
             register_vector(conn)
             conn.execute(
@@ -37,7 +60,13 @@ class HybridStore:
                 (doc_id, clause_ref, content, embedding),
             )
 
-    def hybrid_search(self, query_text: str, query_embedding: list[float], top_k: int = 5, rrf_k: int = 60) -> list[dict]:
+    def hybrid_search(
+        self,
+        query_text: str,
+        query_embedding: list[float],
+        top_k: int = 5,
+        rrf_k: int = 60,
+    ) -> list[dict]:
         """Combines dense cosine distance and sparse BM25-style ts_rank via Reciprocal Rank Fusion."""
         sql = """
         WITH semantic AS (
@@ -70,6 +99,11 @@ class HybridStore:
             ).fetchall()
 
         return [
-            {"doc_id": r[0], "clause_ref": r[1], "content": r[2], "rrf_score": round(float(r[3]), 4)}
+            {
+                "doc_id": r[0],
+                "clause_ref": r[1],
+                "content": r[2],
+                "rrf_score": round(float(r[3]), 4),
+            }
             for r in rows
         ]
