@@ -11,7 +11,7 @@ permissions:
 env:
   REGION: us-central1
   REPO_NAME: ai-pocs
-  SERVICE_NAME: poc-template-api
+  SERVICE_NAME: poc-01-hybrid-rag-auditor
 
 jobs:
   eval-gate:
